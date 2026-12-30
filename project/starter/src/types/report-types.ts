@@ -38,7 +38,11 @@ export const ReviewReportSchema = z.object({
   metadata: z.object({
     analyzedAt: z.string(),
     duration: z.number(),
-    agentVersions: z.record(z.string())
+    agentVersions: z.record(z.string()),
+    skippedFiles: z.array(z.object({
+      file: z.string(),
+      reason: z.string()
+    }))
   })
 });
 

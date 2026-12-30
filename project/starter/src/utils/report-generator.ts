@@ -1,5 +1,15 @@
 import { ReviewReport } from '../types/report-types';
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, character => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[character] || character);
+}
+
 /**
  * Report Generator
  * Converts ReviewReport to various output formats (Markdown, HTML, JSON)
@@ -9,7 +19,7 @@ export class ReportGenerator {
    * Generate a Markdown report for PR comments
    */
   generateMarkdownReport(report: ReviewReport): string {
-    const { summary, recommendations, fileReviews } = report;
+    const { summary, recommendations, fileReviews, metadata } = report;
 
     const formattedRecs = recommendations.slice(0, 5).map((rec, idx) => {
       const emoji = {
@@ -54,6 +64,9 @@ ${testCoverage.untestedPaths.length > 2 ? `\n  *...and ${testCoverage.untestedPa
 ${refactorList || '  None found'}
 ${refactorings.suggestions.length > 2 ? `\n  *...and ${refactorings.suggestions.length - 2} more*` : ''}`;
     }).join('\n\n---\n\n');
+    const skippedFiles = metadata.skippedFiles.map(item =>
+      `- \`${item.file}\`: ${item.reason}`
+    ).join('\n');
 
     return `# 🔍 Code Review Report
 
@@ -77,7 +90,7 @@ ${formattedFiles}
 
 ---
 
-*Generated at ${report.metadata.analyzedAt} • Duration: ${report.metadata.duration}ms*
+*Generated at ${metadata.analyzedAt} • Duration: ${metadata.duration}ms*
 `;
   }
 
@@ -90,10 +103,31 @@ ${formattedFiles}
     const recList = recommendations.slice(0, 5).map(r => `
       <li class="rec-${r.priority}">
         <span class="priority">[${r.priority.toUpperCase()}]</span>
-        <strong>${r.category}</strong>: ${r.description}
-        <br><small>Files: ${r.files.join(', ')}</small>
+        <strong>${escapeHtml(r.category)}</strong>: ${escapeHtml(r.description)}
+        <br><small>Files: ${escapeHtml(r.files.join(', '))}</small>
       </li>
     `).join('');
+    const fileDetails = report.fileReviews.map(review => `
+      <section>
+        <h2>${escapeHtml(review.file)}</h2>
+        <p>Quality: ${review.codeQuality.overallScore}/100 · Coverage estimate: ${review.testCoverage.coverageEstimate}%</p>
+        <h3>Issues</h3>
+        <ul>${review.codeQuality.issues.map(issue =>
+    `<li>[${issue.severity}] ${escapeHtml(issue.description)} (line ${issue.line})</li>`
+  ).join('') || '<li>None found</li>'}</ul>
+        <h3>Test gaps</h3>
+        <ul>${review.testCoverage.untestedPaths.map(path =>
+    `<li>[${path.priority}] ${escapeHtml(path.location)}: ${escapeHtml(path.reasoning)}</li>`
+  ).join('') || '<li>None found</li>'}</ul>
+        <h3>Refactoring suggestions</h3>
+        <ul>${review.refactorings.suggestions.map(suggestion =>
+    `<li>${escapeHtml(suggestion.type)}: ${escapeHtml(suggestion.description)}</li>`
+  ).join('') || '<li>None found</li>'}</ul>
+      </section>
+    `).join('');
+    const skippedFiles = metadata.skippedFiles.map(item =>
+      `<li>${escapeHtml(item.file)}: ${escapeHtml(item.reason)}</li>`
+    ).join('');
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -168,8 +202,12 @@ ${formattedFiles}
   <h2>🎯 Top Recommendations</h2>
   <ul>${recList || '<li>No recommendations at this time.</li>'}</ul>
 
+  <h2>📁 File Details</h2>
+  ${fileDetails || '<p>No reviewable files were found.</p>'}
+  ${skippedFiles ? `<h2>Files Not Analyzed</h2><ul>${skippedFiles}</ul>` : ''}
+
   <footer>
-    Generated at ${metadata.analyzedAt} • Duration: ${metadata.duration}ms
+    Generated at ${escapeHtml(metadata.analyzedAt)} • Duration: ${metadata.duration}ms
   </footer>
 </body>
 </html>`;

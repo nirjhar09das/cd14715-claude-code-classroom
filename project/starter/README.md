@@ -53,6 +53,8 @@ npm start -- <owner> <repo> <pr-number>
 
 The GitHub API supplies text patches to the three analyzers. Binary files and files without a patch are listed as skipped in the reports. To avoid sending exceptionally large pull requests in one request, the default combined diff limit is 100,000 characters.
 
+The CLI prints progress while fetching files and while each analyzer runs. An analyzer has a five-minute timeout per attempt.
+
 ## Checks
 
 ```bash

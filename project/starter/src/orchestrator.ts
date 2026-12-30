@@ -72,7 +72,19 @@ export async function fetchPullRequestFiles(
   for (let page = 1; ; page += 1) {
     const url = `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}` +
       `/pulls/${prNumber}/files?per_page=100&page=${page}`;
-    const response = await fetcher(url, { headers });
+    let response: Response;
+    try {
+      response = await fetcher(url, {
+        headers,
+        signal: AbortSignal.timeout(30000)
+      });
+    } catch (error) {
+      throw new ReviewError(
+        `Could not fetch pull request files from GitHub: ${error instanceof Error ? error.message : String(error)}`,
+        ErrorCodes.GITHUB_API_ERROR,
+        { owner, repo, prNumber, page }
+      );
+    }
 
     if (!response.ok) {
       const details = (await response.text()).slice(0, 500);
